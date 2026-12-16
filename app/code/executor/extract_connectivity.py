@@ -80,7 +80,7 @@ def extract_connectivity_matrices(
     grouped: dict = {}
     for path in corr_files:
         m = re.search(
-            r"_feature-([^_]+)_atlas-([^_]+)_desc-correlation_matrix\.tsv$",
+            r"_feature-(.+?)_atlas-(.+?)_desc-correlation_matrix\.tsv$",
             path.name,
         )
         if not m:
