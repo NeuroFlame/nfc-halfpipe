@@ -8,4 +8,5 @@ job/
 test_data/bids_download/
 test_data/halfpipe_workdir_*/
 test_data/site*_real/
+test_output/
 license.txt
