@@ -1,131 +1,140 @@
 {
-  "_note": "ENIGMA SZ study parameters for nfc-halfpipe. Adapted from ENIGMA HALFpipe spec (v1.2.2 / schema 3.0). For production: set run_halfpipe=true, provide real BIDS data, and mount ENIGMA atlas files at /atlases/ENIGMA_rs_halfpipe/ inside the container.",
+  "_note": "ENIGMA SZ study parameters for nfc-halfpipe (corrMatrix features only). Derived from the original ENIGMA HALFpipe spec (v1.2.2 / schema 3.0). Only atlas_based_connectivity features are included — these are the ones that produce correlation matrix TSVs for nfc-label-noise-filtering-halfpipe. For production: set run_halfpipe=true, provide real BIDS data, and mount ENIGMA atlas files at /atlases/ENIGMA_rs_halfpipe/ inside the container.",
   "run_halfpipe": false,
   "aggregation_types": ["qc_metadata"],
   "halfpipe_spec": {
-    "_note": "Paths adapted for nfc-halfpipe: BIDS data paths use {bids_directory} placeholder (expanded per-site at runtime). ENIGMA atlas/seed/map files must be mounted at /atlases/ENIGMA_rs_halfpipe/ in the container.",
+    "halfpipe_version": "1.2.2",
+    "schema_version": "3.0",
+    "global_settings": {
+      "dummy_scans": 0,
+      "slice_timing": true,
+      "use_bbr": null,
+      "skull_strip_algorithm": "ants",
+      "run_mriqc": false,
+      "run_fmriprep": true,
+      "run_halfpipe": true,
+      "fd_thres": 0.5,
+      "anat_only": false,
+      "write_graph": false,
+      "hires": false,
+      "run_reconall": false,
+      "t2s_coreg": false,
+      "medial_surface_nan": false,
+      "bold2t1w_dof": 9,
+      "fmap_bspline": true,
+      "force_syn": false,
+      "longitudinal": false,
+      "regressors_all_comps": false,
+      "regressors_dvars_th": 1.5,
+      "regressors_fd_th": 0.5,
+      "skull_strip_fixed_seed": false,
+      "skull_strip_template": "OASIS30ANTs",
+      "aroma_err_on_warn": false,
+      "aroma_melodic_dim": -200,
+      "sloppy": false
+    },
     "files": [
       {
+        "extension": ".nii.gz",
+        "tags": {},
         "datatype": "anat",
         "suffix": "T1w",
-        "tags": {},
         "path": "{bids_directory}/sub-{sub}/ses-1/anat/sub-{sub}_ses-1_T1w.nii.gz"
       },
       {
+        "extension": ".nii.gz",
+        "tags": {},
+        "metadata": {},
         "datatype": "func",
         "suffix": "bold",
-        "tags": {"task": "rest"},
         "path": "{bids_directory}/sub-{sub}/ses-1/func/sub-{sub}_ses-1_task-{task}_bold.nii.gz"
       },
       {
-        "_note": "ENIGMA-RS seed ROIs (55 seeds). Files: {desc}_seed_2009.nii.gz. Mount ENIGMA_rs_halfpipe/ at /atlases/ENIGMA_rs_halfpipe/ in container.",
-        "datatype": "ref",
-        "suffix": "seed",
+        "extension": ".nii.gz",
         "tags": {},
-        "path": "/atlases/ENIGMA_rs_halfpipe/{desc}_seed_2009.nii.gz"
-      },
-      {
-        "_note": "ENIGMA-RS ICA map templates for dual regression. Files: {desc}_maps_2009.nii.gz.",
-        "datatype": "ref",
-        "suffix": "map",
-        "tags": {},
-        "path": "/atlases/ENIGMA_rs_halfpipe/{desc}_maps_2009.nii.gz"
-      },
-      {
-        "_note": "ENIGMA atlas parcellations: power2011_dseg (264 ROIs), brainnetomeCombined_dseg (246+), schaefer2011Combined_dseg. Files match {desc} in corrMatrix features. These produce FedLAMP CSVs.",
         "datatype": "ref",
         "suffix": "atlas",
-        "tags": {},
         "path": "/atlases/ENIGMA_rs_halfpipe/tpl-MNI152NLin2009cAsym_atlas-{desc}.nii.gz"
       }
     ],
     "settings": [
       {
-        "_note": "ENIGMA-RS standard preprocessing: ANTs brain extraction, no ICA-AROMA, Gaussian bandpass (HP 125s), 6mm smoothing, motion+aCompCor confounds.",
-        "name": "rest_noAROMA",
-        "ica_aroma": false,
+        "name": "corrMatrixSetting",
+        "ica_aroma": true,
+        "grand_mean_scaling": {
+          "mean": 10000.0
+        },
         "bandpass_filter": {
           "type": "gaussian",
           "hp_width": 125.0
         },
-        "smoothing": {
-          "fwhm": 6.0
-        },
+        "output_image": false
+      },
+      {
+        "name": "corrMatrix1Setting",
+        "ica_aroma": false,
         "grand_mean_scaling": {
           "mean": 10000.0
         },
+        "bandpass_filter": {
+          "type": "gaussian",
+          "hp_width": 125.0
+        },
         "confounds_removal": [
-          "acompcor_component_00",
-          "acompcor_component_01",
-          "acompcor_component_02",
-          "acompcor_component_03",
-          "acompcor_component_04",
-          "motion_parameters"
-        ]
+          "a_comp_cor_0[0-4]"
+        ],
+        "output_image": false
+      },
+      {
+        "name": "corrMatrix2Setting",
+        "ica_aroma": true,
+        "grand_mean_scaling": {
+          "mean": 10000.0
+        },
+        "bandpass_filter": {
+          "type": "gaussian",
+          "hp_width": 125.0
+        },
+        "confounds_removal": [
+          "a_comp_cor_0[0-4]"
+        ],
+        "output_image": false
       }
     ],
     "features": [
       {
-        "_note": "Seed-based connectivity: ENIGMA-RS seed ROIs. Produces NIfTI maps — not FedLAMP CSVs. Seeds reference {desc}_seed_2009.nii.gz at /atlases/ENIGMA_rs_halfpipe/.",
-        "name": "seedCorr",
-        "type": "seed_based_connectivity",
-        "setting": "rest_noAROMA",
-        "seeds": ["ENIGMA_seed"]
-      },
-      {
-        "_note": "Dual regression: ENIGMA-RS ICA maps. Produces NIfTI maps — not FedLAMP CSVs. Maps reference {desc}_maps_2009.nii.gz at /atlases/ENIGMA_rs_halfpipe/.",
-        "name": "dualReg",
-        "type": "dual_regression",
-        "setting": "rest_noAROMA",
-        "maps": ["FIND_ica"]
-      },
-      {
-        "_note": "Atlas-based connectivity: Power 2011 ROI atlas (264 parcels). PRODUCES FedLAMP CSV: data_power2011_dseg.csv with numeric column labels (not in atlas_labels.py).",
         "name": "corrMatrix",
         "type": "atlas_based_connectivity",
-        "setting": "rest_noAROMA",
-        "atlases": ["power2011_dseg"],
-        "min_region_coverage": 0.8
+        "setting": "corrMatrixSetting",
+        "min_region_coverage": 0.8,
+        "atlases": [
+          "power2011_dseg",
+          "brainnetomeCombined_dseg",
+          "schaefer2018Combined_dseg"
+        ]
       },
       {
-        "_note": "Atlas-based connectivity: Brainnetome Combined atlas. PRODUCES FedLAMP CSV: data_brainnetomeCombined_dseg.csv.",
         "name": "corrMatrix1",
         "type": "atlas_based_connectivity",
-        "setting": "rest_noAROMA",
-        "atlases": ["brainnetomeCombined_dseg"],
-        "min_region_coverage": 0.8
+        "setting": "corrMatrix1Setting",
+        "min_region_coverage": 0.8,
+        "atlases": [
+          "power2011_dseg",
+          "brainnetomeCombined_dseg",
+          "schaefer2018Combined_dseg"
+        ]
       },
       {
-        "_note": "Atlas-based connectivity: Schaefer 2011 Combined atlas. PRODUCES FedLAMP CSV: data_schaefer2011Combined_dseg.csv.",
         "name": "corrMatrix2",
         "type": "atlas_based_connectivity",
-        "setting": "rest_noAROMA",
-        "atlases": ["schaefer2011Combined_dseg"],
-        "min_region_coverage": 0.8
-      },
-      {
-        "_note": "Regional homogeneity. Does not produce FedLAMP CSVs.",
-        "name": "reHo",
-        "type": "reho",
-        "setting": "rest_noAROMA"
-      },
-      {
-        "_note": "Fractional ALFF. Does not produce FedLAMP CSVs.",
-        "name": "fALFF",
-        "type": "alff",
-        "setting": "rest_noAROMA"
+        "setting": "corrMatrix2Setting",
+        "min_region_coverage": 0.8,
+        "atlases": [
+          "power2011_dseg",
+          "brainnetomeCombined_dseg",
+          "schaefer2018Combined_dseg"
+        ]
       }
-    ],
-    "models": [],
-    "global_settings": {
-      "_note": "ENIGMA-RS global settings: ANTs skull stripping (robust for clinical datasets), no FreeSurfer recon-all, no MRIQC, with slice timing correction.",
-      "skull_strip_algorithm": "ants",
-      "run_reconall": false,
-      "run_mriqc": false,
-      "slice_timing": true
-    }
-  },
-  "min_subjects": 5,
-  "n_procs": 4,
-  "workflow_only": false
+    ]
+  }
 }
