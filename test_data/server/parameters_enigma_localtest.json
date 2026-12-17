@@ -47,7 +47,7 @@
         "metadata": {},
         "datatype": "func",
         "suffix": "bold",
-        "path": "{bids_directory}/sub-{sub}/func/sub-{sub}_task-rest_run-1_bold.nii.gz"
+        "path": "{bids_directory}/sub-{sub}/func/sub-{sub}_task-{task}_run-{run}_bold.nii.gz"
       },
       {
         "extension": ".nii.gz",
