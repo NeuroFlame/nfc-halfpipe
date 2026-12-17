@@ -1,0 +1,91 @@
+{
+  "_note": "Local real-run test of ENIGMA corrMatrix features against site1_real BIDS data (ds003768, 3 subjects, no sessions). Atlas path uses /workspace/ prefix because run_local_simulation.sh mounts the project root there. For production use parameters_enigma.json instead.",
+  "run_halfpipe": true,
+  "aggregation_types": ["qc_metadata"],
+  "halfpipe_spec": {
+    "halfpipe_version": "1.2.2",
+    "schema_version": "3.0",
+    "global_settings": {
+      "dummy_scans": 0,
+      "slice_timing": true,
+      "use_bbr": null,
+      "skull_strip_algorithm": "ants",
+      "run_mriqc": false,
+      "run_fmriprep": true,
+      "run_halfpipe": true,
+      "fd_thres": 0.5,
+      "anat_only": false,
+      "write_graph": false,
+      "hires": false,
+      "run_reconall": false,
+      "t2s_coreg": false,
+      "medial_surface_nan": false,
+      "bold2t1w_dof": 9,
+      "fmap_bspline": true,
+      "force_syn": false,
+      "longitudinal": false,
+      "regressors_all_comps": false,
+      "regressors_dvars_th": 1.5,
+      "regressors_fd_th": 0.5,
+      "skull_strip_fixed_seed": false,
+      "skull_strip_template": "OASIS30ANTs",
+      "aroma_err_on_warn": false,
+      "aroma_melodic_dim": -200,
+      "sloppy": false
+    },
+    "files": [
+      {
+        "extension": ".nii.gz",
+        "tags": {},
+        "datatype": "anat",
+        "suffix": "T1w",
+        "path": "{bids_directory}/sub-{sub}/anat/sub-{sub}_T1w.nii.gz"
+      },
+      {
+        "extension": ".nii.gz",
+        "tags": {},
+        "metadata": {},
+        "datatype": "func",
+        "suffix": "bold",
+        "path": "{bids_directory}/sub-{sub}/func/sub-{sub}_task-rest_run-1_bold.nii.gz"
+      },
+      {
+        "extension": ".nii.gz",
+        "tags": {},
+        "datatype": "ref",
+        "suffix": "atlas",
+        "path": "/workspace/atlases/ENIGMA_rs_halfpipe/tpl-MNI152NLin2009cAsym_atlas-{desc}.nii.gz"
+      }
+    ],
+    "settings": [
+      {
+        "name": "corrMatrix1Setting",
+        "ica_aroma": false,
+        "grand_mean_scaling": {
+          "mean": 10000.0
+        },
+        "bandpass_filter": {
+          "type": "gaussian",
+          "hp_width": 125.0
+        },
+        "confounds_removal": [
+          "a_comp_cor_0[0-4]"
+        ],
+        "output_image": false
+      }
+    ],
+    "features": [
+      {
+        "name": "corrMatrix1",
+        "type": "atlas_based_connectivity",
+        "setting": "corrMatrix1Setting",
+        "min_region_coverage": 0.8,
+        "atlases": [
+          "power2011_dseg",
+          "brainnetomeCombined_dseg",
+          "schaefer2018Combined_dseg"
+        ]
+      }
+    ]
+  }
+}
