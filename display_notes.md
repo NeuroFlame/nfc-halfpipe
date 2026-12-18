@@ -122,12 +122,14 @@ Each site may optionally provide a `data.json` file in its data directory:
 
 ```json
 {
+    "bids_directory": "/workspace/data",
     "derivatives_directory": "/path/to/existing/halfpipe/derivatives"
 }
 ```
 
 | Field | Type | Description | Required |
 |---|---|---|---|
+| `bids_directory` | `string` | Absolute container path to the site's BIDS root. When set, overrides the automatic data-directory detection. Recommended for production deployments to ensure the correct path is passed to HALFpipe regardless of container environment variables. | No |
 | `derivatives_directory` | `string` | Path to an existing HALFpipe derivatives directory. When set and the directory exists, the computation skips the HALFpipe subprocess and reads real QC metrics and feature maps from this path — regardless of the `run_halfpipe` flag. | No |
 
 HALFpipe does not require strict BIDS formatting; file paths can be specified using glob patterns in `halfpipe_spec.files`. Refer to the [HALFpipe documentation](https://github.com/HALFpipe/HALFpipe) for supported input formats.
@@ -154,8 +156,11 @@ Each site's executor operates in one of the four modes described above. In all m
 After HALFpipe completes (or derivatives are read), the executor:
 1. Reads all per-subject `*_correlation_matrix.tsv` files from the HALFpipe derivatives.
 2. For each atlas, writes one `data_{AtlasName}.csv` to the output directory. Each row is one subject. Columns are the upper triangle of the correlation matrix, named `{feature_key}_{i:03d}x{j:03d}` (i < j, 1-indexed). Multiple subjects produce multiple rows.
-3. Writes `labels.csv`, row-aligned with all data CSVs. Columns are `subject_id`, all demographic columns from BIDS `participants.tsv`, and HALFpipe per-subject QC metrics (`mean_fd`, `mean_fd_perc`, `mean_gm_tsnr`).
-4. Extracts motion QC statistics (mean FD, FD percentage above threshold) and sends them to the server.
+3. Copies the raw HALFpipe derivatives tree to `halfpipe_derivatives/` in the output directory, preserving HALFpipe's native per-subject `*_desc-correlation_matrix.tsv` format for use by downstream computations (e.g. nfc-label-noise-filtering-halfpipe).
+4. Writes `labels.csv`, row-aligned with all data CSVs. Columns are `subject_id`, all demographic columns from BIDS `participants.tsv`, and HALFpipe per-subject QC metrics (`mean_fd`, `mean_fd_perc`, `mean_gm_tsnr`).
+5. Extracts motion QC statistics (mean FD, FD percentage above threshold) and sends them to the server.
+
+**Note on atlas naming in `halfpipe_derivatives/`:** HALFpipe camelCases atlas descriptor names in its output filenames, stripping underscores and capitalising the next letter. For example, `power2011_dseg` becomes `power2011Dseg`, `brainnetomeCombined_dseg` becomes `brainnetomeCombinedDseg`, and `schaefer2018Combined_dseg` becomes `schaefer2018CombinedDseg`. When configuring a downstream computation to read from `halfpipe_derivatives/`, use the camelCased name.
 
 The server aggregates QC statistics from all sites using subject-count-weighted means.
 
@@ -187,6 +192,7 @@ Results are written to each site's output directory at the end of the computatio
 | `global_results.json` | Federated QC summary from the server: total subjects, n_sites, weighted mean motion statistics, and per-site breakdown. Always produced. |
 | `index.html` | Self-contained interactive HTML report summarising QC metrics across sites. Open in any browser. |
 | `halfpipe_reports/index.html` | HALFpipe's own per-subject QC report (preprocessing details, motion traces, registration figures). |
+| `halfpipe_derivatives/` | Raw HALFpipe derivatives tree, structured as `{sub}/func/task-rest/{sub}_task-rest_run-{run}_feature-{feature}_atlas-{atlas}_desc-correlation_matrix.tsv`. Atlas names use HALFpipe's camelCase convention (e.g. `power2011Dseg`). Used as direct input for nfc-label-noise-filtering-halfpipe. |
 
 **`global_results.json` structure:**
 

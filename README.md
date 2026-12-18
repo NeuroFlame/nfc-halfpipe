@@ -12,7 +12,7 @@ fMRI preprocessing and connectivity export using [HALFpipe](https://github.com/H
 
 Each site's computation runs in three steps:
 
-1. **RUN_HALFPIPE** — HALFpipe preprocessing and feature extraction run on the site's BIDS data. Per-atlas FedLAMP connectivity CSVs (`data_Schaefer200.csv`, `data_Schaefer400.csv`, etc.) and a `labels.csv` are written to the output directory.
+1. **RUN_HALFPIPE** — HALFpipe preprocessing and feature extraction run on the site's BIDS data. Per-atlas FedLAMP connectivity CSVs (`data_Schaefer200.csv`, `data_Schaefer400.csv`, etc.) and a `labels.csv` are written to the output directory. The raw HALFpipe derivatives tree is also preserved in `halfpipe_derivatives/` for use by downstream computations.
 2. **Server aggregation** — The server collects QC statistics (subject counts, motion metrics) from all sites and computes weighted cross-site means.
 3. **ACCEPT_GLOBAL_RESULTS** — Each site receives the federated QC summary and writes `global_results.json` and `index.html`.
 
@@ -126,8 +126,11 @@ After a run, each site's output directory contains:
 ├── labels.csv                ← per-subject metadata (subject_id, demographics, QC metrics)
 ├── global_results.json       ← federated QC summary from server
 ├── index.html                ← interactive QC report (open in browser)
-└── halfpipe_reports/         ← HALFpipe's own per-subject QC report
-    └── index.html
+├── halfpipe_reports/         ← HALFpipe's own per-subject QC report
+│   └── index.html
+└── halfpipe_derivatives/     ← raw HALFpipe NxN correlation matrix TSVs (for nfc-label-noise-filtering-halfpipe)
+    └── {sub}/func/task-rest/
+        └── {sub}_task-rest_run-1_feature-{feature}_atlas-{atlas}_desc-correlation_matrix.tsv
 ```
 
 Open `index.html` for the federated QC summary. Open `halfpipe_reports/index.html` for HALFpipe's detailed per-subject report.
@@ -151,9 +154,9 @@ nfc-halfpipe/
 │   │   │   ├── write_fedlamp_export.py     # Writes per-atlas data_*.csv + labels.csv
 │   │   │   ├── atlas_labels.py             # Parcel label tables for all 4 atlases
 │   │   │   ├── generate_report.py          # Generates index.html QC report
-│   │   │   ├── extract_connectivity.py     # (halfpipe-federated branch only)
-│   │   │   ├── extract_roi_values.py       # (halfpipe-federated branch only)
-│   │   │   └── run_site_group_level.py     # (halfpipe-federated branch only)
+│   │   │   ├── extract_connectivity.py     # Reads HALFpipe correlation matrix TSVs
+│   │   │   ├── extract_roi_values.py       # Reads HALFpipe ROI value TSVs
+│   │   │   └── run_site_group_level.py     # Site-level group model runner
 │   │   └── framework/                      # NVFlare boilerplate (paths, step decorators)
 │   └── config/
 │       ├── config_fed_client.json          # Task list for executor
@@ -288,7 +291,15 @@ Omit the `fmap` entries if your dataset has no fieldmaps — halfpipe will run w
 
 **3. Point each site to its BIDS data**
 
-Each site's data directory (configured in the NeuroFLAME UI) must be the BIDS root for that site. The computation reads it automatically via `DATA_DIR` — no `bids_directory` field is required in `data.json`. Optionally add `"derivatives_directory"` to reuse existing HALFpipe outputs.
+Each site's data directory (configured in the NeuroFLAME UI) must be the BIDS root for that site. Set `bids_directory` in that site's `data.json` to the container-absolute path so HALFpipe receives the correct path regardless of container environment:
+
+```json
+{
+  "bids_directory": "/workspace/data"
+}
+```
+
+Optionally add `"derivatives_directory"` to reuse existing HALFpipe outputs and skip the pipeline.
 
 **4. Run the simulation inside Docker**
 
@@ -306,7 +317,7 @@ docker run --rm --platform linux/amd64 \
     -c site1
 ```
 
-The image bakes `DATA_DIR=/workspace/data/` and `OUTPUT_DIR=/workspace/output/` as defaults. The `PYTHONPATH` override is required because the image ships with an older copy of the app code at `/workspace/app/code/` that takes precedence over NVFlare's job-staging paths without it.
+The image bakes `DATA_DIR=/workspace/data` and `OUTPUT_DIR=/workspace/output` as defaults. The `PYTHONPATH` override is required because the image ships with an older copy of the app code at `/workspace/app/code/` that takes precedence over NVFlare's job-staging paths without it. When running the simulator against a local `test_data/` tree instead of a production mount, also pass `-e "DATA_DIR=" -e "OUTPUT_DIR="` to clear these env vars so the simulator falls back to `test_data/{site_name}/` paths.
 
 > **Security note:** The FreeSurfer license file (`license.txt`) must never be committed to this repository. Copy it into each site's data directory or mount it directly at runtime.
 
@@ -326,10 +337,15 @@ Each site's output directory receives these files after a successful run:
 | `global_results.json` | Federated QC summary from the server (subject counts, weighted motion statistics across sites). |
 | `index.html` | Interactive HTML QC report. Open in any browser. |
 | `halfpipe_reports/index.html` | HALFpipe's own per-subject QC report (preprocessing details, motion traces, registration figures). |
+| `halfpipe_derivatives/` | Raw HALFpipe derivatives tree. Contains per-subject NxN correlation matrix TSVs at `{sub}/func/task-rest/{sub}_task-rest_run-{run}_feature-{feature}_atlas-{atlas}_desc-correlation_matrix.tsv`. Atlas names use HALFpipe's camelCase convention (e.g. `power2011Dseg`). Used as direct input for [nfc-label-noise-filtering-halfpipe](../nfc-label-noise-filtering-halfpipe/). |
 
 ---
 
-## Chaining with nfc-label-noise-filtering
+## Chaining with downstream computations
+
+Two downstream computations can read nfc-halfpipe's output directly.
+
+### nfc-label-noise-filtering
 
 The `data_*.csv` + `labels.csv` output is the direct input for [nfc-label-noise-filtering](../nfc-label-noise-filtering/). Point nfc-label-noise-filtering's data directory at this computation's output directory for each site and set:
 
@@ -342,13 +358,35 @@ The `data_*.csv` + `labels.csv` output is the direct input for [nfc-label-noise-
 
 Adjust `DataFile` to the atlas you want to analyse. `LabelColumn` must match a column present in `labels.csv` (populated from `participants.tsv`).
 
+### nfc-label-noise-filtering-halfpipe
+
+The `halfpipe_derivatives/` tree is the direct input for [nfc-label-noise-filtering-halfpipe](../nfc-label-noise-filtering-halfpipe/). Point its data directory at this computation's output directory and configure the atlas using HALFpipe's camelCased name:
+
+```json
+{
+  "ReadDataFileFromHalfpipeOutputs": {
+    "atlas": "power2011Dseg",
+    "task": "rest"
+  },
+  "LabelColumn": "diagnosis"
+}
+```
+
+HALFpipe strips underscores and camelCases atlas descriptor names in its output filenames. Use these names for the `atlas` field:
+
+| `halfpipe_spec` atlas tag | HALFpipe output name | Parcels |
+|---|---|---|
+| `power2011_dseg` | `power2011Dseg` | 264 |
+| `brainnetomeCombined_dseg` | `brainnetomeCombinedDseg` | 263 |
+| `schaefer2018Combined_dseg` | `schaefer2018CombinedDseg` | 434 |
+
 ---
 
 ## Task Flow
 
 ```
 Phase 1  → RUN_HALFPIPE (all sites)
-             site: run HALFpipe → write per-atlas data_*.csv + labels.csv
+             site: run HALFpipe → write per-atlas data_*.csv + labels.csv + halfpipe_derivatives/
              site: send QC payload (n_subjects, mean_fd, mean_fd_perc) to server
              server: collect QC from all sites → compute weighted means
 
