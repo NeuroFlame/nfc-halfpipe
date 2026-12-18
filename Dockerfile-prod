@@ -96,7 +96,15 @@ os.remove(tmp); \
 print('Saved /atlases/BNA_246.nii.gz')"
 
 # ──────────────────────────────────────────────────────────────────────────────
-# 6. Application code
+# 6. ENIGMA resting-state atlases (power2011_dseg, brainnetomeCombined_dseg,
+#    schaefer2018Combined_dseg). These are the reference atlases used by
+#    parameters_enigma.json. They are gitignored (large binaries) and must be
+#    present at atlases/ENIGMA_rs_halfpipe/ in the build context.
+# ──────────────────────────────────────────────────────────────────────────────
+COPY ./atlases/ENIGMA_rs_halfpipe/ /atlases/ENIGMA_rs_halfpipe/
+
+# ──────────────────────────────────────────────────────────────────────────────
+# 7. Application code
 # ──────────────────────────────────────────────────────────────────────────────
 COPY ./app/ /workspace/app/
 COPY ./system/entry_central.py /workspace/system/entry_central.py
