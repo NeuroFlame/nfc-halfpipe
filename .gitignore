@@ -11,3 +11,4 @@ test_data/site*_real/
 test_output/
 atlases/
 license.txt
+data/
