@@ -128,6 +128,10 @@ DOCKER_ARGS=(
     --name "$CONTAINER_NAME"
     -v "$LOCAL_WORKSPACE:$REMOTE_WORKSPACE"
     -w "$REMOTE_WORKSPACE"
+    # Clear production env vars so the simulator resolves paths from test_data/{site}/
+    # instead of from the production data mount at /workspace/data.
+    -e "DATA_DIR="
+    -e "OUTPUT_DIR="
 )
 
 if [[ -n "$PARAMS_FILE" ]]; then

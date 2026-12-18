@@ -25,27 +25,6 @@ from executor.atlas_labels import column_label as _col_label
 from executor.extract_roi_values import _build_covariate_rows  # reuse covariate logic
 
 
-def _split_atlas_key(atlas_key: str):
-    """Return (feature_name, atlas_name) from a key like 'corrMatrix_atlas-power2011_dseg'."""
-    m = re.match(r"^(.+)_atlas-(.+)$", atlas_key)
-    if m:
-        return m.group(1), m.group(2)
-    return atlas_key, atlas_key
-
-
-def _write_halfpipe_tsv(output_dir: str, sub_id: str, feature: str, atlas: str, matrix) -> str:
-    """Write an NxN correlation matrix TSV in HALFpipe nested derivatives layout.
-
-    Mirrors HALFpipe's actual output naming so nfc-label-noise-filtering-halfpipe
-    configured for the same spec reads nfc-halfpipe output identically.
-    """
-    import numpy as np
-    sub_dir = Path(output_dir) / "halfpipe_derivatives" / sub_id / "func" / "task-rest"
-    sub_dir.mkdir(parents=True, exist_ok=True)
-    fname = f"{sub_id}_task-rest_feature-{feature}_atlas-{atlas}_desc-correlation_matrix.tsv"
-    np.savetxt(str(sub_dir / fname), matrix, delimiter="\t", fmt="%.10f")
-    return str(sub_dir / fname)
-
 
 def write_fedlamp_connectivity_csv(
     derivatives_path: Optional[str],
@@ -188,8 +167,6 @@ def write_fedlamp_connectivity_csv(
                     writer.writerow({})
                     continue
                 mean_matrix = np.mean(np.stack(mats, axis=0), axis=0)
-                feat, atl = _split_atlas_key(key)
-                _write_halfpipe_tsv(output_dir, f"sub-{subject_id}", feat, atl, mean_matrix)
                 row = {
                     _col_label(key, i + 1, j + 1): round(float(mean_matrix[i, j]), 6)
                     for i in range(n) for j in range(i + 1, n)
@@ -281,7 +258,6 @@ def _write_mock_fedlamp_csvs(
         path = os.path.join(output_dir, fname)
         mean_z = np.array(connectivity[key]["mean_fisher_z_matrix"])
 
-        feat, atl = _split_atlas_key(key)
         with open(path, "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=columns)
             writer.writeheader()
@@ -290,7 +266,6 @@ def _write_mock_fedlamp_csvs(
                 jitter = (jitter + jitter.T) / 2
                 subj_r = np.tanh(mean_z + jitter)
                 np.fill_diagonal(subj_r, 1.0)
-                _write_halfpipe_tsv(output_dir, subject_id, feat, atl, subj_r)
                 row = {
                     _col_label(key, i + 1, j + 1): round(float(subj_r[i, j]), 6)
                     for i in range(n) for j in range(i + 1, n)

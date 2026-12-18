@@ -1,0 +1,12 @@
+{
+  "_note": "Site 1 real data — ds003768 sub-01 to sub-03. BIDS root is test_data/site1_real/ (mounted at /workspace/test_data/site1_real/ in the container). run_halfpipe=true produces real derivatives; mock_derivatives unused.",
+  "bids_directory": "/workspace/test_data/site1_real",
+  "halfpipe_workdir": "/workspace/data/halfpipe_workdir",
+  "derivatives_directory": null,
+  "mock_derivatives": {
+    "n_subjects": 3,
+    "qc_metadata": { "mean_fd": 0.25, "mean_fd_perc": 5.0 },
+    "roi_values": {},
+    "voxelwise_stats": {}
+  }
+}
